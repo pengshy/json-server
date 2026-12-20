@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { extname } from "node:path";
+import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 import chalk from "chalk";
@@ -113,7 +113,27 @@ function args(): {
   }
 }
 
-const { file, port, host, static: staticArr } = args();
+function resolveDataFile(input: string): string {
+  const root = process.cwd();
+  const resolved = resolve(root, input);
+
+  const rel = relative(root, resolved);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`Invalid data file path: ${input}`);
+  }
+
+  return resolved;
+}
+
+const { file: rawFile, port, host, static: staticArr } = args();
+
+let file: string;
+try {
+  file = resolveDataFile(rawFile);
+} catch (e) {
+  console.log(chalk.red((e as Error).message));
+  process.exit(1);
+}
 
 if (!existsSync(file)) {
   console.log(chalk.red(`File ${file} not found`));
