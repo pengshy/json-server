@@ -16,6 +16,7 @@ import { NormalizedAdapter } from "./adapters/normalized-adapter.ts";
 import type { RawData } from "./adapters/normalized-adapter.ts";
 import { Observer } from "./adapters/observer.ts";
 import { createApp } from "./app.ts";
+import { sortedEndpointKeys } from "./endpoints.ts";
 import type { Data } from "./service.ts";
 
 function help() {
@@ -195,14 +196,14 @@ if (process.env["NODE_ENV"] !== "production") {
     writing = false;
   };
   observer.onReadStart = () => {
-    prevEndpoints = JSON.stringify(Object.keys(db.data).sort());
+    prevEndpoints = JSON.stringify(sortedEndpointKeys(db.data));
   };
   observer.onReadEnd = (data) => {
     if (data === null) {
       return;
     }
 
-    const nextEndpoints = JSON.stringify(Object.keys(data).sort());
+    const nextEndpoints = JSON.stringify(sortedEndpointKeys(data));
     if (hadReadError || prevEndpoints !== nextEndpoints) {
       console.log();
       logRoutes(data);
