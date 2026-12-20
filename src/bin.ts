@@ -16,6 +16,7 @@ import { NormalizedAdapter } from "./adapters/normalized-adapter.ts";
 import type { RawData } from "./adapters/normalized-adapter.ts";
 import { Observer } from "./adapters/observer.ts";
 import { createApp } from "./app.ts";
+import { resolveFilePath } from "./resolve-file-path.ts";
 import type { Data } from "./service.ts";
 
 function help() {
@@ -112,7 +113,17 @@ function args(): {
   }
 }
 
-const { file, port, host, static: staticArr } = args();
+function resolveOrExit(file: string): string {
+  try {
+    return resolveFilePath(file);
+  } catch (e) {
+    console.log(chalk.red(e instanceof Error ? e.message : `Invalid file path: ${file}`));
+    process.exit(1);
+  }
+}
+
+const { file: requestedFile, port, host, static: staticArr } = args();
+const file = resolveOrExit(requestedFile);
 
 if (!existsSync(file)) {
   console.log(chalk.red(`File ${file} not found`));
