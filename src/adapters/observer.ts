@@ -1,4 +1,4 @@
-import type { Adapter } from 'lowdb'
+import type { Adapter } from '../db.ts'
 
 // Lowdb adapter to observe read/write events
 export class Observer<T> {

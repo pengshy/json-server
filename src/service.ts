@@ -1,5 +1,5 @@
 import inflection from 'inflection'
-import { Low } from 'lowdb'
+import { Low } from './db.ts'
 import sortOn from 'sort-on'
 import type { JsonObject } from 'type-fest'
 
@@ -20,9 +20,9 @@ function ensureArray(arg: string | string[] = []): string[] {
   return Array.isArray(arg) ? arg : [arg]
 }
 
-function embed(db: Low<Data>, name: string, item: Item, related: string): Item {
+function embed(data: Data, name: string, item: Item, related: string): Item {
   if (inflection.singularize(related) === related) {
-    const relatedData = db.data[inflection.pluralize(related)] as Item[]
+    const relatedData = data[inflection.pluralize(related)] as Item[]
     if (!relatedData) {
       return item
     }
@@ -32,7 +32,7 @@ function embed(db: Low<Data>, name: string, item: Item, related: string): Item {
     })
     return { ...item, [related]: relatedItem }
   }
-  const relatedData: Item[] = db.data[related] as Item[]
+  const relatedData: Item[] = data[related] as Item[]
 
   if (!relatedData) {
     return item
@@ -46,10 +46,10 @@ function embed(db: Low<Data>, name: string, item: Item, related: string): Item {
   return { ...item, [related]: relatedItems }
 }
 
-function nullifyForeignKey(db: Low<Data>, name: string, id: string) {
+function nullifyForeignKey(data: Data, name: string, id: string) {
   const foreignKey = `${inflection.singularize(name)}Id`
 
-  Object.entries(db.data).forEach(([key, items]) => {
+  Object.entries(data).forEach(([key, items]) => {
     // Skip
     if (key === name) return
 
@@ -64,16 +64,20 @@ function nullifyForeignKey(db: Low<Data>, name: string, id: string) {
   })
 }
 
-function deleteDependents(db: Low<Data>, name: string, dependents: string[]) {
+function deleteDependents(data: Data, name: string, dependents: string[]) {
   const foreignKey = `${inflection.singularize(name)}Id`
 
-  Object.entries(db.data).forEach(([key, items]) => {
+  Object.entries(data).forEach(([key, items]) => {
     // Skip
     if (key === name || !dependents.includes(key)) return
 
     // Delete if foreign key is null
     if (Array.isArray(items)) {
-      db.data[key] = items.filter((item) => item[foreignKey] !== null)
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i]?.[foreignKey] === null) {
+          items.splice(i, 1)
+        }
+      }
     }
   })
 }
@@ -99,7 +103,7 @@ export class Service {
     if (Array.isArray(value)) {
       let item = value.find((item) => item['id'] === id)
       ensureArray(query._embed).forEach((related) => {
-        if (item !== undefined) item = embed(this.#db, name, item, related)
+        if (item !== undefined) item = embed(this.#db.data, name, item, related)
       })
       return item
     }
@@ -127,7 +131,7 @@ export class Service {
 
     // Include
     ensureArray(opts.embed).forEach((related) => {
-      results = results.map((item) => embed(this.#db, name, item, related))
+      results = results.map((item) => embed(this.#db.data, name, item, related))
     })
 
     results = results.filter((item) => matchesWhere(item as JsonObject, opts.where))
@@ -147,7 +151,9 @@ export class Service {
     if (items === undefined || !Array.isArray(items)) return
 
     const item = { ...data, id: randomId() }
-    items.push(item)
+    this.#db.update((draft) => {
+      ;(draft[name] as Item[]).push(item)
+    })
 
     await this.#db.write()
     return item
@@ -157,7 +163,10 @@ export class Service {
     const item = this.#get(name)
     if (item === undefined || Array.isArray(item)) return
 
-    const nextItem = (this.#db.data[name] = isPatch ? { ...item, ...body } : body)
+    const nextItem = isPatch ? { ...item, ...body } : body
+    this.#db.update((draft) => {
+      draft[name] = nextItem
+    })
 
     await this.#db.write()
     return nextItem
@@ -176,8 +185,11 @@ export class Service {
     if (!item) return
 
     const nextItem = isPatch ? { ...item, ...body, id } : { ...body, id }
-    const index = items.indexOf(item)
-    items.splice(index, 1, nextItem)
+    this.#db.update((draft) => {
+      const list = draft[name] as Item[]
+      const index = list.findIndex((entry) => entry['id'] === id)
+      if (index !== -1) list.splice(index, 1, nextItem)
+    })
 
     await this.#db.write()
     return nextItem
@@ -209,12 +221,14 @@ export class Service {
 
     const item = items.find((item) => item['id'] === id)
     if (item === undefined) return
-    const index = items.indexOf(item)
-    items.splice(index, 1)
-
-    nullifyForeignKey(this.#db, name, id)
     const dependents = ensureArray(dependent)
-    deleteDependents(this.#db, name, dependents)
+    this.#db.update((draft) => {
+      const list = draft[name] as Item[]
+      const index = list.findIndex((entry) => entry['id'] === id)
+      if (index !== -1) list.splice(index, 1)
+      nullifyForeignKey(draft as Data, name, id)
+      deleteDependents(draft as Data, name, dependents)
+    })
 
     await this.#db.write()
     return item

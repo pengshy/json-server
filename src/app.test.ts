@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import getPort from 'get-port'
-import { Low, Memory } from 'lowdb'
+import { Low, Memory } from './db.ts'
 import { temporaryDirectory } from 'tempy'
 
 import { createApp } from './app.ts'
