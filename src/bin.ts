@@ -6,9 +6,7 @@ import { parseArgs } from "node:util";
 import chalk from "chalk";
 import { watch } from "chokidar";
 import JSON5 from "json5";
-import { Low } from "lowdb";
-import type { Adapter } from "lowdb";
-import { DataFile, JSONFile } from "lowdb/node";
+import { DataFile, JSONFile, Low, type Adapter } from "./db.ts";
 import type { PackageJson } from "type-fest";
 
 import { fileURLToPath } from "node:url";

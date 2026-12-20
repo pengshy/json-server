@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 
-import { Low, Memory } from 'lowdb'
+import { Low, Memory } from './db.ts'
 import type { JsonObject } from 'type-fest'
 
 import type { Data } from './service.ts'
