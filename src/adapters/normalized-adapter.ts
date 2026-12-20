@@ -1,4 +1,4 @@
-import type { Adapter } from 'lowdb'
+import type { Adapter } from '../db.ts'
 
 import { randomId } from '../random-id.ts'
 import type { Data, Item } from '../service.ts'
