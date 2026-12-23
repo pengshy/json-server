@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { Adapter } from 'lowdb'
+import type { Adapter } from '../db.ts'
 
 import { DEFAULT_SCHEMA_PATH, NormalizedAdapter } from './adapters/normalized-adapter.ts'
 import type { RawData } from './adapters/normalized-adapter.ts'

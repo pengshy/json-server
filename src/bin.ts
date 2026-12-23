@@ -6,9 +6,7 @@ import { parseArgs } from "node:util";
 import chalk from "chalk";
 import { watch } from "chokidar";
 import JSON5 from "json5";
-import { Low } from "lowdb";
-import type { Adapter } from "lowdb";
-import { DataFile, JSONFile } from "lowdb/node";
+import { DataFile, JSONFile, Low, type Adapter } from "./db.ts";
 import type { PackageJson } from "type-fest";
 
 import { fileURLToPath } from "node:url";
@@ -17,7 +15,9 @@ import type { RawData } from "./adapters/normalized-adapter.ts";
 import { Observer } from "./adapters/observer.ts";
 import { createApp } from "./app.ts";
 import { sortedEndpointKeys } from "./endpoints.ts";
+import { resolveDataFile } from "./resolve-data-file.ts";
 import type { Data } from "./service.ts";
+import { sortedKeys } from "./sort-keys.ts";
 
 function help() {
   console.log(`Usage: json-server [options] <file>
@@ -216,14 +216,14 @@ if (process.env["NODE_ENV"] !== "production") {
     writing = false;
   };
   observer.onReadStart = () => {
-    prevEndpoints = JSON.stringify(sortedEndpointKeys(db.data));
+    prevEndpoints = JSON.stringify(sortedKeys(db.data));
   };
   observer.onReadEnd = (data) => {
     if (data === null) {
       return;
     }
 
-    const nextEndpoints = JSON.stringify(sortedEndpointKeys(data));
+    const nextEndpoints = JSON.stringify(sortedKeys(data));
     if (hadReadError || prevEndpoints !== nextEndpoints) {
       console.log();
       logRoutes(data);
