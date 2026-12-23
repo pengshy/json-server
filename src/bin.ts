@@ -15,6 +15,7 @@ import type { RawData } from "./adapters/normalized-adapter.ts";
 import { Observer } from "./adapters/observer.ts";
 import { createApp } from "./app.ts";
 import { sortedEndpointKeys } from "./endpoints.ts";
+import { resolveDataFile } from "./resolve-data-file.ts";
 import type { Data } from "./service.ts";
 import { sortedKeys } from "./sort-keys.ts";
 
@@ -112,7 +113,15 @@ function args(): {
   }
 }
 
-const { file, port, host, static: staticArr } = args();
+const { file: rawFile, port, host, static: staticArr } = args();
+
+let file: string;
+try {
+  file = resolveDataFile(rawFile);
+} catch (error) {
+  console.log(chalk.red((error as Error).message));
+  process.exit(1);
+}
 
 if (!existsSync(file)) {
   console.log(chalk.red(`File ${file} not found`));
